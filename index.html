@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <meta name="description" content="Acompanhe a disponibilidade da academia do Condomínio Porto São Gabriel." />
+    <title>Academia | Porto São Gabriel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="header">
+        <div class="header-inner">
+          <a class="brand" href="./" aria-label="Porto São Gabriel, início">
+            <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="brand-text"><strong>PORTO SÃO GABRIEL</strong><small>CONDOMÍNIO RESIDENCIAL</small></span>
+          </a>
+          <div class="header-right"><span class="header-divider"></span><span class="header-label">ESPAÇO DO MORADOR</span><span class="avatar" aria-hidden="true">PS</span></div>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro wrap">
+          <div class="breadcrumb"><span>ESPAÇOS COMUNS</span><span class="crumb-arrow">/</span><strong>ACADEMIA</strong></div>
+          <div class="intro-row">
+            <div><p class="eyebrow"><span class="eyebrow-line"></span> SEU BEM-ESTAR, NO SEU TEMPO</p><h1>Seu espaço para<br /><em>se movimentar.</em></h1><p class="intro-copy">Acompanhe a disponibilidade da academia em tempo real e aproveite seu treino com mais tranquilidade.</p></div>
+            <div class="intro-side"><span class="side-icon">✳</span><span>UM ESPAÇO FEITO<br /><strong>PARA VOCÊ.</strong></span></div>
+          </div>
+        </section>
+
+        <section class="dashboard wrap" aria-label="Disponibilidade da academia">
+          <div class="photo-panel">
+            <div class="photo-top"><span class="photo-tag"><span></span> ESPAÇO FITNESS</span><span class="photo-number">01 / 01</span></div>
+            <div class="photo-bottom"><div class="photo-icon" aria-hidden="true">↗</div><div><span>MAIS MOVIMENTO.</span><strong>Mais qualidade de vida.</strong></div></div>
+          </div>
+          <div class="availability">
+            <div class="card-heading"><div><p class="section-label">ACOMPANHE AO VIVO</p><h2>Como está a academia?</h2></div><span class="live"><i></i> AO VIVO</span></div>
+            <p class="card-description">Consulte a ocupação antes de sair de casa.</p>
+            <div class="occupancy">
+              <div><span class="occupancy-label">OCUPAÇÃO ATUAL</span><div class="count"><strong id="occupied">—</strong><span> / 4</span></div><p id="occupancy-text">Consultando disponibilidade...</p></div>
+              <div class="capacity-icon" aria-hidden="true">♧</div>
+            </div>
+            <div class="meter" aria-label="Ocupação da academia"><span></span><span></span><span></span><span></span></div>
+            <div class="meter-legend"><span>0 PESSOAS</span><span>CAPACIDADE MÁXIMA: 4</span></div>
+            <div class="availability-status" id="status-box" role="status"><span class="status-icon" id="status-icon">·</span><div><strong id="status-title">Consultando disponibilidade</strong><span id="status-description">Aguarde um instante.</span></div></div>
+            <div class="card-footer"><span><span class="refresh-icon">↻</span> <span id="updated">Aguardando atualização</span></span><button class="text-button" id="refresh" type="button">Atualizar <span>↗</span></button></div>
+          </div>
+        </section>
+
+        <section class="bottom-grid wrap">
+          <div class="how-card">
+            <div class="how-heading"><div><p class="section-label">SIMPLES ASSIM</p><h2>Como funciona?</h2></div><span class="how-arrow">↗</span></div>
+            <div class="steps">
+              <div class="step"><span class="step-number">01</span><div><strong>Escaneie o QR Code</strong><p>Ao chegar na academia, aponte a câmera para o código.</p></div></div>
+              <div class="step"><span class="step-number">02</span><div><strong>Faça seu check-in</strong><p>Informe quanto tempo pretende permanecer no espaço.</p></div></div>
+              <div class="step"><span class="step-number">03</span><div><strong>Pronto para treinar</strong><p>A disponibilidade é atualizada para todos os moradores.</p></div></div>
+            </div>
+          </div>
+          <div class="checkin-card">
+            <div class="checkin-top"><span class="qr-mini" aria-hidden="true">▦</span><span>JÁ ESTÁ NA ACADEMIA?</span></div>
+            <h2 id="checkin-card-title">Seu treino<br /><em>começa aqui.</em></h2>
+            <h2 id="checkout-card-title" hidden>Treino concluído?<br /><em>Até a próxima.</em></h2>
+            <p id="checkin-card-copy">Faça seu check-in e ajude seus vizinhos a se planejarem.</p>
+            <button id="open-checkin" class="button button-light" type="button">Fazer check-in <span>↗</span></button>
+            <button id="open-qr" class="qr-link" type="button">Ver QR Code da academia <span>↗</span></button>
+          </div>
+        </section>
+        <div class="wrap note"><span>✳</span> UM ESPAÇO COMPARTILHADO É MELHOR QUANDO CUIDAMOS DELE JUNTOS.</div>
+      </main>
+      <footer><div class="wrap footer-inner"><span>© PORTO SÃO GABRIEL <span class="footer-dot">·</span> CONDOMÍNIO RESIDENCIAL</span><button class="privacy-button" id="open-privacy" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4.5 6v5.5c0 4.5 3 7.6 7.5 9.5 4.5-1.9 7.5-5 7.5-9.5V6L12 3Z"/><path d="M12 10.5v5M12 7.5h.01" stroke-linecap="round"/></svg>Privacidade e dados</button><span>FEITO PARA A VIDA EM COMUNIDADE <span class="heart">♥</span></span></div></footer>
+    </div>
+
+    <dialog id="checkin-dialog" aria-labelledby="checkin-title">
+      <div class="dialog-inner">
+        <button class="close" type="button" data-close aria-label="Fechar">×</button>
+        <form id="checkin-form">
+          <p class="section-label">CHECK-IN · ACADEMIA</p>
+          <h2 id="checkin-title">Vamos treinar?</h2>
+          <p class="dialog-copy">Faça seu check-in ao chegar e escolha quanto tempo pretende ficar.</p>
+          <label for="duration">Quanto tempo você pretende ficar?</label>
+          <select id="duration" name="duration" required>
+            <option value="30">30 minutos</option>
+            <option value="60" selected>1 hora</option>
+            <option value="90">1 hora e 30 minutos</option>
+            <option value="120">2 horas</option>
+            <option value="180">3 horas</option>
+            <option value="240">4 horas</option>
+          </select>
+          <p class="form-hint">Sua vaga será liberada ao final do período. Se sair antes, faça o check-out neste dispositivo.</p>
+          <p class="form-message" id="checkin-availability" role="status"></p>
+          <button class="retry-button" id="refresh-checkin" type="button" hidden>Tentar novamente</button>
+          <p class="form-message" id="form-message" role="status"></p>
+          <button class="button button-dark" id="submit-checkin" type="submit">Confirmar check-in <span>↗</span></button>
+        </form>
+        <div id="active-checkin" hidden>
+          <p class="section-label">CHECK-OUT · ACADEMIA</p>
+          <h2 id="active-title">Seu treino está em andamento</h2>
+          <p class="dialog-copy">Terminou antes do horário? Faça seu check-out para liberar a vaga para outro morador.</p>
+          <div class="active-box"><span>✓</span><div><strong>Você está na academia</strong><p id="active-until"></p></div></div>
+          <p class="form-message" id="checkout-message" role="status"></p>
+          <button class="button button-dark" id="checkout" type="button">Fazer check-out <span>↗</span></button>
+        </div>
+        <div id="checkout-complete" hidden>
+          <p class="section-label">CHECK-OUT · ACADEMIA</p>
+          <div class="success-icon" aria-hidden="true">✓</div>
+          <div role="status"><h2 id="checkout-complete-title">Check-out realizado.</h2>
+          <p class="dialog-copy" id="checkout-complete-copy">Até o próximo treino!</p></div>
+          <button class="button button-dark" type="button" data-close>Voltar à disponibilidade <span>↗</span></button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="qr-dialog">
+      <div class="dialog-inner qr-dialog-inner">
+        <button class="close" type="button" data-close aria-label="Fechar">×</button>
+        <p class="section-label">ACESSO RÁPIDO</p><h2>QR Code da academia</h2>
+        <p class="dialog-copy">Disponibilize este código na academia para que os moradores façam check-in ao chegar.</p>
+        <canvas id="qr-canvas" aria-label="QR Code para fazer check-in"></canvas>
+        <p class="qr-caption" id="qr-caption">Aponte a câmera do celular para o código.</p>
+        <button class="button button-dark" id="download-qr" type="button" disabled>Baixar QR Code <span>↓</span></button>
+      </div>
+    </dialog>
+    <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+      <div class="dialog-inner">
+        <button class="close" type="button" data-close aria-label="Fechar">×</button>
+        <p class="section-label">PRIVACIDADE E DADOS</p>
+        <h2 id="privacy-title">Seu check-in, sem identificação</h2>
+        <div class="privacy-copy">
+          <p>Não solicitamos nome, apartamento ou outros dados de identificação para usar a academia.</p>
+          <p>Para calcular a ocupação, registramos os horários do check-in, da previsão de saída e, se houver, da saída antecipada, junto a um identificador aleatório. Esse identificador também fica neste dispositivo para permitir o encerramento do check-in.</p>
+          <p>Os registros permanecem no banco após o fim do check-in.</p>
+        </div>
+      </div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
