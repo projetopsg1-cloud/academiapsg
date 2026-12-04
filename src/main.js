@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
+import { CAPACITY, normalizeOccupancy, retryDelay } from './availability.js';
 import './style.css';
 
 const supabase = createClient(
@@ -10,14 +11,34 @@ const $ = (selector) => document.querySelector(selector);
 const storageKey = 'porto-gabriel-gym-checkin';
 const checkinDialog = $('#checkin-dialog');
 const qrDialog = $('#qr-dialog');
+const REQUEST_TIMEOUT_MS = 8000;
+const pageUrl = new URL(window.location.href);
+let scannedCode = pageUrl.searchParams.get('checkin');
+let hasScannedCode = scannedCode !== null;
+let accessCode = scannedCode && /^[0-9a-f]{64}$/.test(scannedCode) ? scannedCode : null;
+scannedCode = null;
+if (pageUrl.searchParams.has('checkin')) {
+  pageUrl.searchParams.delete('checkin');
+  history.replaceState(history.state, '', pageUrl);
+}
 let occupied = null;
 let nextExit = null;
 let availabilityLoaded = false;
+let connectionState = 'connecting';
+let failures = 0;
+let pollTimer;
+let activeRequest;
 let refreshSequence = 0;
 let checkin = null;
 let checkinPending = false;
 let checkoutPending = false;
 let checkoutComplete = false;
+let qrGeneration = 0;
+
+function setText(selector, value) {
+  const element = $(selector);
+  if (element.textContent !== value) element.textContent = value;
+}
 
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -39,77 +60,133 @@ function renderCheckin() {
   checkinDialog.setAttribute('aria-labelledby', checkoutComplete ? 'checkout-complete-title' : checkin ? 'active-title' : 'checkin-title');
   $('#checkin-card-title').hidden = Boolean(checkin);
   $('#checkout-card-title').hidden = !checkin;
-  $('#checkin-card-copy').textContent = checkin
+  setText('#checkin-card-copy', checkin
     ? 'Ao terminar, faça seu check-out para liberar a vaga.'
-    : 'Faça seu check-in e ajude seus vizinhos a se planejarem.';
-  $('#open-checkin').firstChild.textContent = checkin ? 'Fazer check-out ' : 'Fazer check-in ';
+    : 'Faça seu check-in e ajude seus vizinhos a se planejarem.');
+  const actionLabel = checkin ? 'Fazer check-out' : 'Fazer check-in';
+  setText('#open-checkin-label', actionLabel);
+  setText('#mobile-checkin-label', actionLabel);
   if (checkin) {
     const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(checkin.endsAt));
-    $('#active-until').textContent = `Sua vaga está reservada até ${time}.`;
+    setText('#active-until', `Sua vaga está reservada até ${time}.`);
   }
-  $('#submit-checkin').disabled = checkinPending || occupied === null || occupied >= 4;
-  $('#checkin-availability').textContent = !availabilityLoaded
+  $('#submit-checkin').disabled = checkinPending || !accessCode || connectionState !== 'live' || occupied === null || occupied >= CAPACITY;
+  setText('#access-message', accessCode ? '' : hasScannedCode
+    ? 'QR Code inválido. Escaneie o código atual da academia.'
+    : 'Para fazer check-in, escaneie o QR Code disponível na academia.');
+  setText('#checkin-availability', !availabilityLoaded
     ? 'Consultando disponibilidade...'
-    : occupied === null
+    : connectionState !== 'live'
     ? 'Não foi possível consultar a disponibilidade. Tente novamente.'
-    : occupied >= 4 ? 'A academia está lotada. Aguarde a liberação de uma vaga.' : '';
-  $('#refresh-checkin').hidden = !availabilityLoaded || occupied !== null;
+    : occupied >= CAPACITY ? 'A academia está lotada. Aguarde a liberação de uma vaga.' : '');
+  $('#refresh-checkin').hidden = !availabilityLoaded || connectionState === 'live';
 }
 
 function renderAvailability() {
-  $('#occupied').textContent = occupied === null ? '—' : occupied;
+  setText('#occupied', occupied === null ? '—' : String(occupied));
   document.querySelectorAll('.meter span').forEach((segment, index) => {
     segment.classList.toggle('filled', occupied !== null && index < occupied);
   });
-  const statusBox = $('#status-box');
-  statusBox.classList.toggle('full', occupied === 4);
-  statusBox.classList.toggle('unavailable', occupied === null);
+  const meter = $('#occupancy-meter');
   if (occupied === null) {
-    $('#occupancy-text').textContent = 'Não foi possível consultar a ocupação.';
-    $('#status-icon').textContent = '!';
-    $('#status-title').textContent = 'Disponibilidade indisponível';
-    $('#status-description').textContent = 'Tente atualizar novamente em instantes.';
+    meter.removeAttribute('role');
+    meter.removeAttribute('aria-valuenow');
+    meter.removeAttribute('aria-valuemin');
+    meter.removeAttribute('aria-valuemax');
+    meter.removeAttribute('aria-valuetext');
   } else {
-    const available = 4 - occupied;
-    $('#occupancy-text').textContent = occupied === 1 ? 'pessoa treinando agora' : 'pessoas treinando agora';
-    $('#status-icon').textContent = available ? '✓' : '!';
-    $('#status-title').textContent = available ? 'Espaço disponível' : 'Capacidade máxima atingida';
-    $('#status-description').textContent = available
+    meter.setAttribute('role', 'meter');
+    meter.setAttribute('aria-valuemin', '0');
+    meter.setAttribute('aria-valuemax', String(CAPACITY));
+    meter.setAttribute('aria-valuenow', String(occupied));
+    meter.setAttribute('aria-valuetext', `${occupied} de ${CAPACITY} pessoas${connectionState === 'live' ? '' : ', dados desatualizados'}`);
+  }
+  const badgeLabels = { connecting: 'CONECTANDO', live: 'AO VIVO', stale: 'DESATUALIZADO', offline: 'OFFLINE' };
+  setText('#live-label', badgeLabels[connectionState]);
+  $('#live-badge').classList.toggle('not-live', connectionState !== 'live');
+  const statusBox = $('#status-box');
+  statusBox.classList.toggle('full', occupied === CAPACITY && connectionState === 'live');
+  statusBox.classList.toggle('unavailable', connectionState !== 'live');
+  $('#status-symbol').setAttribute('href', connectionState === 'live' && occupied < CAPACITY ? '#icon-check' : '#icon-alert');
+  if (connectionState === 'connecting') {
+    setText('#occupancy-text', 'Consultando disponibilidade...');
+    setText('#status-title', 'Consultando disponibilidade');
+    setText('#status-description', 'Aguarde um instante.');
+  } else if (connectionState === 'offline') {
+    setText('#occupancy-text', 'Não foi possível consultar a ocupação.');
+    setText('#status-title', 'Disponibilidade indisponível');
+    setText('#status-description', 'Tente atualizar novamente em instantes.');
+  } else if (connectionState === 'stale') {
+    setText('#occupancy-text', 'pessoas na última consulta');
+    setText('#status-title', 'Dados desatualizados');
+    setText('#status-description', 'Não é possível confirmar a ocupação agora. Tente atualizar.');
+  } else {
+    const available = CAPACITY - occupied;
+    setText('#occupancy-text', occupied === 1 ? 'pessoa treinando agora' : 'pessoas treinando agora');
+    setText('#status-title', available ? 'Espaço disponível' : 'Capacidade máxima atingida');
+    setText('#status-description', available
       ? `${available} ${available === 1 ? 'vaga disponível' : 'vagas disponíveis'} para você treinar.`
       : nextExit
         ? `Previsão de vaga: ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(nextExit)}. Pode liberar antes se alguém sair.`
-        : 'Previsão de vaga indisponível. Tente atualizar novamente.';
+        : 'Previsão de vaga indisponível. Tente atualizar novamente.');
   }
   renderCheckin();
 }
 
+function scheduleRefresh() {
+  clearTimeout(pollTimer);
+  if (document.hidden) return;
+  pollTimer = setTimeout(refreshAvailability, retryDelay(failures));
+}
+
 async function refreshAvailability() {
+  clearTimeout(pollTimer);
   const sequence = ++refreshSequence;
-  const { data, error } = await supabase.rpc('gym_availability');
+  activeRequest?.abort();
+  const controller = new AbortController();
+  activeRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase.rpc('gym_availability').abortSignal(controller.signal));
+  } catch (requestError) {
+    error = requestError;
+  } finally {
+    clearTimeout(timeout);
+  }
   if (sequence !== refreshSequence) return;
+  activeRequest = null;
   availabilityLoaded = true;
-  if (error || !Array.isArray(data) || !Number.isInteger(data[0]?.occupied) || data[0].occupied < 0 || data[0].occupied > 4) {
+  const normalized = Array.isArray(data) ? normalizeOccupancy(data[0]?.occupied) : null;
+  if (error || normalized === null) {
     console.error('Erro ao consultar a disponibilidade:', error || data);
-    occupied = null;
-    nextExit = null;
-    $('#updated').textContent = 'Não foi possível atualizar';
+    failures += 1;
+    connectionState = occupied === null ? 'offline' : 'stale';
+    if (occupied === null) setText('#updated', 'Não foi possível atualizar');
   } else {
-    occupied = data[0].occupied;
+    failures = 0;
+    connectionState = 'live';
+    occupied = normalized;
+    if (data[0].occupied > CAPACITY) console.warn('Ocupação acima da capacidade:', data[0].occupied);
     const parsedExit = typeof data[0].next_exit === 'string' ? new Date(data[0].next_exit) : null;
     nextExit = parsedExit && !Number.isNaN(parsedExit.getTime()) ? parsedExit : null;
-    if (occupied === 4 && !nextExit) console.error('Previsão de saída inválida:', data[0].next_exit);
-    $('#updated').textContent = `Atualizado às ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
+    if (occupied === CAPACITY && !nextExit) console.error('Previsão de saída inválida:', data[0].next_exit);
+    setText('#updated', `Atualizado às ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`);
   }
   renderAvailability();
+  scheduleRefresh();
 }
 
 $('#refresh').addEventListener('click', refreshAvailability);
 $('#refresh-checkin').addEventListener('click', refreshAvailability);
-$('#open-checkin').addEventListener('click', () => {
+function openCheckin() {
   checkoutComplete = false;
   renderCheckin();
   checkinDialog.showModal();
-});
+}
+$('#open-checkin').addEventListener('click', openCheckin);
+$('#mobile-checkin').addEventListener('click', openCheckin);
 $('#open-privacy').addEventListener('click', () => $('#privacy-dialog').showModal());
 $('#privacy-dialog').addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
@@ -128,20 +205,25 @@ document.querySelectorAll('dialog').forEach((dialog) => {
 
 $('#checkin-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (checkinPending || checkin || occupied === null || occupied >= 4) return;
+  if (checkinPending || checkin || !accessCode || connectionState !== 'live' || occupied === null || occupied >= CAPACITY) return;
   const button = $('#submit-checkin');
   const message = $('#form-message');
   checkinPending = true;
   button.disabled = true;
   message.textContent = 'Registrando seu check-in...';
-  const { data, error } = await supabase.rpc('gym_check_in', { duration_minutes: Number($('#duration').value) });
+  const { data, error } = await supabase.rpc('gym_check_in', { duration_minutes: Number($('#duration').value), access_code: accessCode });
   if (error || !data?.[0]?.checkin_token || !data?.[0]?.ends_at) {
     console.error('Erro ao realizar check-in:', error || data);
-    message.textContent = error?.message?.includes('lotada')
+    if (error?.hint === 'gym_access_invalid') accessCode = null;
+    message.textContent = error?.hint === 'gym_full'
       ? 'A academia acabou de lotar. Aguarde uma vaga.'
+      : error?.hint === 'gym_access_invalid'
+      ? 'Peça à administração o QR Code atualizado.'
       : 'Não foi possível realizar o check-in. Tente novamente.';
   } else {
     checkin = { token: data[0].checkin_token, endsAt: data[0].ends_at };
+    accessCode = null;
+    hasScannedCode = false;
     try {
       localStorage.setItem(storageKey, JSON.stringify(checkin));
       message.textContent = '';
@@ -182,21 +264,43 @@ $('#checkout').addEventListener('click', async () => {
   button.disabled = false;
 });
 
-$('#open-qr').addEventListener('click', async () => {
+$('#open-qr').addEventListener('click', () => qrDialog.showModal());
+$('#qr-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const generation = ++qrGeneration;
+  const output = $('#qr-canvas');
+  const canvas = document.createElement('canvas');
+  output.hidden = true;
   $('#download-qr').disabled = true;
-  qrDialog.showModal();
   const url = new URL(window.location.href);
-  url.search = '?checkin=1';
+  url.search = '';
+  url.searchParams.set('checkin', $('#qr-secret').value);
   url.hash = '';
   try {
-    await QRCode.toCanvas($('#qr-canvas'), url.toString(), { width: 240, margin: 2, color: { dark: '#183d32', light: '#ffffff' } });
+    await QRCode.toCanvas(canvas, url.toString(), { width: 240, margin: 2, color: { dark: '#183d32', light: '#ffffff' } });
+    if (generation !== qrGeneration || !qrDialog.open) return;
+    output.width = canvas.width;
+    output.height = canvas.height;
+    output.getContext('2d').drawImage(canvas, 0, 0);
+    output.hidden = false;
+    $('#qr-secret').value = '';
     $('#qr-caption').textContent = 'Aponte a câmera do celular para o código.';
     $('#download-qr').disabled = false;
   } catch (error) {
     console.error('Erro ao gerar QR Code:', error);
+    if (generation !== qrGeneration || !qrDialog.open) return;
     $('#qr-caption').textContent = 'Não foi possível gerar o QR Code. Tente novamente.';
     $('#download-qr').disabled = true;
   }
+});
+qrDialog.addEventListener('close', () => {
+  qrGeneration += 1;
+  $('#qr-form').reset();
+  const canvas = $('#qr-canvas');
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  canvas.hidden = true;
+  $('#download-qr').disabled = true;
+  $('#qr-caption').textContent = 'O QR Code contém o código de acesso da academia.';
 });
 $('#download-qr').addEventListener('click', () => {
   const link = document.createElement('a');
@@ -205,10 +309,18 @@ $('#download-qr').addEventListener('click', () => {
   link.click();
 });
 
-renderCheckin();
-refreshAvailability();
-setInterval(refreshAvailability, 15000);
+renderAvailability();
+if (!document.hidden) refreshAvailability();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshAvailability();
+  if (document.hidden) {
+    clearTimeout(pollTimer);
+    refreshSequence += 1;
+    activeRequest?.abort();
+    activeRequest = null;
+    if (occupied !== null) connectionState = 'stale';
+    renderAvailability();
+  } else {
+    refreshAvailability();
+  }
 });
-if (new URLSearchParams(window.location.search).get('checkin') === '1') checkinDialog.showModal();
+if (hasScannedCode) checkinDialog.showModal();
