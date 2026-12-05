@@ -61,7 +61,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #6c9c79;outline-offs
 .side-icon{width:2rem;height:2rem}.photo-icon .icon{width:1.25rem;height:1.25rem}.capacity-icon .icon{width:1.75rem;height:1.75rem}
 .how-arrow{width:1.25rem;height:1.25rem}.qr-mini{width:1.25rem;height:1.25rem}.heart{width:.9rem;height:.9rem;vertical-align:middle}
 .status-icon .icon{width:1rem;height:1rem}.active-box>.icon{color:#43865a}.success-icon .icon{width:1.75rem;height:1.75rem}
-.close .icon{width:1.25rem;height:1.25rem}.text-button .icon{width:1rem;height:1rem;vertical-align:middle}
+.close .icon{width:1.25rem;height:1.25rem}#refresh .icon{width:1.25rem;height:1.25rem;stroke-width:2}
 .section-label,.eyebrow,.breadcrumb,.header-label,.brand-text small,.photo-tag,.photo-number,.occupancy-label,.meter-legend,.note,.footer-inner,.live,.checkin-top,.intro-side{font-size:.75rem}
 .intro-copy,.card-description,.occupancy p,.card-footer,.step p,.step-number,.count span,.dialog-copy,.form-hint,.privacy-copy,.qr-caption{color:var(--text-muted)}
 .section-label,.eyebrow,.breadcrumb,.occupancy-label,.meter-legend,.note,.footer-inner,.header-label{color:var(--text-muted)}
