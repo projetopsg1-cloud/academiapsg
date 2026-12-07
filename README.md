@@ -18,6 +18,8 @@ A administração deve executar `select private.rotate_gym_qr_code();` no SQL Ed
 
 Cada execução dessa consulta troca o código e invalida os QR Codes anteriores. A função é privada, não acessível pela API pública, e o banco armazena somente o hash do código. Check-ins existentes continuam podendo fazer check-out após a rotação.
 
+Para fazer check-in, toque em **Fazer check-in**, permita o acesso à câmera e aponte para o QR Code. Após a leitura, escolha o tempo e confirme. A câmera exige HTTPS (ou `localhost`) e permissão do navegador; também é possível abrir o QR Code com a câmera do celular.
+
 ## Privacidade e limitações
 
 Não são coletados nomes ou apartamentos. A tabela é privada e somente as funções de consulta, check-in e saída são expostas; a capacidade é verificada de forma atômica no banco. O token de saída fica no armazenamento local do dispositivo. Se ele for apagado ou o usuário trocar de dispositivo, a vaga permanece ocupada até o fim do período escolhido.

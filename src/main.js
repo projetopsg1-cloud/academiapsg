@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
+import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { CAPACITY, normalizeOccupancy, retryDelay } from './availability.js';
+import { parseQrAccess } from './qr-access.js';
 import './style.css';
 
 const supabase = createClient(
@@ -34,6 +36,9 @@ let checkinPending = false;
 let checkoutPending = false;
 let checkoutComplete = false;
 let qrGeneration = 0;
+let scannerGeneration = 0;
+let scannerStream = null;
+let scannerFrame = 0;
 
 function setText(selector, value) {
   const element = $(selector);
@@ -71,7 +76,7 @@ function renderCheckin() {
     setText('#active-until', `Sua vaga está reservada até ${time}.`);
   }
   $('#submit-checkin').disabled = checkinPending || !accessCode || connectionState !== 'live' || occupied === null || occupied >= CAPACITY;
-  setText('#access-message', accessCode ? '' : hasScannedCode
+  setText('#access-message', accessCode ? 'QR Code lido. Escolha o tempo e confirme seu check-in.' : hasScannedCode
     ? 'QR Code inválido. Escaneie o código atual da academia.'
     : 'Para fazer check-in, escaneie o QR Code disponível na academia.');
   setText('#checkin-availability', !availabilityLoaded
@@ -180,10 +185,104 @@ async function refreshAvailability() {
 
 $('#refresh').addEventListener('click', refreshAvailability);
 $('#refresh-checkin').addEventListener('click', refreshAvailability);
+
+function stopScanner() {
+  scannerGeneration += 1;
+  cancelAnimationFrame(scannerFrame);
+  scannerStream?.getTracks().forEach((track) => track.stop());
+  scannerStream = null;
+  $('#scanner-video').srcObject = null;
+  $('#scanner').hidden = true;
+}
+
+async function startScanner() {
+  stopScanner();
+  if (!checkinDialog.open || checkin || accessCode || document.hidden) return;
+  const generation = scannerGeneration;
+  const video = $('#scanner-video');
+  const message = $('#scanner-message');
+  const retry = $('#retry-scanner');
+  retry.hidden = true;
+  message.textContent = 'Abrindo a câmera...';
+  const failScanner = (error) => {
+    if (generation !== scannerGeneration) return;
+    console.error('Não foi possível usar a câmera:', error);
+    stopScanner();
+    message.textContent = 'Não foi possível usar a câmera. Verifique a permissão no navegador e use uma conexão HTTPS.';
+    retry.hidden = false;
+  };
+
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Câmera indisponível neste navegador ou contexto.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    if (generation !== scannerGeneration) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    scannerStream = stream;
+    video.srcObject = stream;
+    $('#scanner').hidden = false;
+    await video.play();
+    if (generation !== scannerGeneration) return;
+    message.textContent = 'Aponte a câmera para o QR Code da academia.';
+    stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+      if (generation !== scannerGeneration) return;
+      stopScanner();
+      message.textContent = 'A câmera foi interrompida. Tente novamente.';
+      retry.hidden = false;
+    }));
+
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Não foi possível iniciar a leitura da câmera.');
+    let lastScan = 0;
+    const scan = (time) => {
+      if (generation !== scannerGeneration) return;
+      try {
+        if (video.readyState >= 2 && video.videoWidth && time - lastScan >= 100) {
+          lastScan = time;
+          canvas.width = Math.min(video.videoWidth, 640);
+          canvas.height = Math.round(video.videoHeight * canvas.width / video.videoWidth);
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const image = context.getImageData(0, 0, canvas.width, canvas.height);
+          const result = jsQR(image.data, image.width, image.height);
+          if (result) {
+            const code = parseQrAccess(result.data, window.location.href);
+            if (code) {
+              accessCode = code;
+              hasScannedCode = true;
+              stopScanner();
+              message.textContent = '';
+              renderCheckin();
+              return;
+            }
+            message.textContent = 'QR Code inválido. Aponte para o código da academia.';
+          }
+        }
+        scannerFrame = requestAnimationFrame(scan);
+      } catch (error) {
+        failScanner(error);
+      }
+    };
+    scannerFrame = requestAnimationFrame(scan);
+  } catch (error) {
+    failScanner(error);
+  }
+}
+
+$('#retry-scanner').addEventListener('click', startScanner);
+checkinDialog.addEventListener('close', () => {
+  stopScanner();
+  $('#scanner-message').textContent = '';
+  $('#retry-scanner').hidden = true;
+});
 function openCheckin() {
   checkoutComplete = false;
   renderCheckin();
   checkinDialog.showModal();
+  startScanner();
 }
 $('#open-checkin').addEventListener('click', openCheckin);
 $('#mobile-checkin').addEventListener('click', openCheckin);
@@ -214,7 +313,11 @@ $('#checkin-form').addEventListener('submit', async (event) => {
   const { data, error } = await supabase.rpc('gym_check_in', { duration_minutes: Number($('#duration').value), access_code: accessCode });
   if (error || !data?.[0]?.checkin_token || !data?.[0]?.ends_at) {
     console.error('Erro ao realizar check-in:', error || data);
-    if (error?.hint === 'gym_access_invalid') accessCode = null;
+    if (error?.hint === 'gym_access_invalid') {
+      accessCode = null;
+      hasScannedCode = true;
+      startScanner();
+    }
     message.textContent = error?.hint === 'gym_full'
       ? 'A academia acabou de lotar. Aguarde uma vaga.'
       : error?.hint === 'gym_access_invalid'
@@ -313,6 +416,7 @@ renderAvailability();
 if (!document.hidden) refreshAvailability();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stopScanner();
     clearTimeout(pollTimer);
     refreshSequence += 1;
     activeRequest?.abort();
@@ -321,6 +425,10 @@ document.addEventListener('visibilitychange', () => {
     renderAvailability();
   } else {
     refreshAvailability();
+    if (checkinDialog.open && !checkin && !accessCode && !checkoutComplete) startScanner();
   }
 });
-if (hasScannedCode) checkinDialog.showModal();
+if (hasScannedCode) {
+  checkinDialog.showModal();
+  startScanner();
+}
