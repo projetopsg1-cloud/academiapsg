@@ -82,6 +82,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #6c9c79;outline-offs
 .form-message{color:#78501c}.form-message:empty{display:block;margin:0}
 .privacy-button,.qr-link{min-height:44px}
 .qr-dialog-inner #qr-form{text-align:left}
+.qr-dialog-inner #qr-canvas{display:block;width:min(100%,320px);margin:18px auto;border:1px solid #dce5dc}
 #qr-secret{width:100%;min-height:48px;margin-bottom:12px;padding:12px;border:1px solid #9aafa0;border-radius:3px;font:inherit}
 #scanner{overflow:hidden;border-radius:4px;background:#102e24;aspect-ratio:4/3;max-height:240px}
 #scanner-video{display:block;width:100%;height:100%;object-fit:cover}

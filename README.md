@@ -14,7 +14,7 @@ Para publicar no GitHub Pages, selecione **GitHub Actions** como fonte em **Sett
 
 ## QR Code da academia
 
-A administração deve executar `select private.rotate_gym_qr_code();` no SQL Editor do Supabase, copiar o código retornado e inseri-lo em **Gerar QR Code da academia** no site publicado. Baixe o QR Code e coloque-o na academia. Não compartilhe o código ou o QR fora da academia. O QR aponta para o endereço em que foi gerado; um QR gerado em `localhost` não funcionará em outros dispositivos.
+A administração deve executar `select private.rotate_gym_qr_code();` no SQL Editor do Supabase, copiar o código retornado e inseri-lo em **Gerar QR Code da academia** no site publicado. Baixe o cartaz em PNG, imprima-o e coloque-o na academia. Não compartilhe o código ou o QR fora da academia. O QR aponta para o endereço em que foi gerado; um QR gerado em `localhost` não funcionará em outros dispositivos.
 
 Cada execução dessa consulta troca o código e invalida os QR Codes anteriores. A função é privada, não acessível pela API pública, e o banco armazena somente o hash do código. Check-ins existentes continuam podendo fazer check-out após a rotação.
 

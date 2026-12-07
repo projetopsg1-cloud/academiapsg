@@ -143,9 +143,9 @@
           <input id="qr-secret" type="password" autocomplete="off" minlength="64" maxlength="64" pattern="[0-9a-f]{64}" required />
           <button class="button button-dark" type="submit">Gerar QR Code</button>
         </form>
-        <canvas id="qr-canvas" aria-label="QR Code para fazer check-in" hidden></canvas>
-        <p class="qr-caption" id="qr-caption">O QR Code contém o código de acesso da academia.</p>
-        <button class="button button-dark" id="download-qr" type="button" disabled>Baixar QR Code <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg></button>
+        <canvas id="qr-canvas" role="img" aria-label="Cartaz da academia com QR Code e instruções para check-in" hidden></canvas>
+        <p class="qr-caption" id="qr-caption">O cartaz incluirá o QR Code com o código de acesso da academia.</p>
+        <button class="button button-dark" id="download-qr" type="button" disabled>Baixar cartaz com QR Code <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg></button>
       </div>
     </dialog>
     <dialog id="privacy-dialog" aria-labelledby="privacy-title">

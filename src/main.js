@@ -3,6 +3,7 @@ import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { CAPACITY, normalizeOccupancy, retryDelay } from './availability.js';
 import { parseQrAccess } from './qr-access.js';
+import { renderQrPoster } from './qr-poster.js';
 import './style.css';
 
 const supabase = createClient(
@@ -372,7 +373,8 @@ $('#qr-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const generation = ++qrGeneration;
   const output = $('#qr-canvas');
-  const canvas = document.createElement('canvas');
+  const qrCanvas = document.createElement('canvas');
+  const poster = document.createElement('canvas');
   output.hidden = true;
   $('#download-qr').disabled = true;
   const url = new URL(window.location.href);
@@ -380,14 +382,15 @@ $('#qr-form').addEventListener('submit', async (event) => {
   url.searchParams.set('checkin', $('#qr-secret').value);
   url.hash = '';
   try {
-    await QRCode.toCanvas(canvas, url.toString(), { width: 240, margin: 2, color: { dark: '#183d32', light: '#ffffff' } });
+    await QRCode.toCanvas(qrCanvas, url.toString(), { width: 620, margin: 4, color: { dark: '#183d32', light: '#ffffff' } });
+    renderQrPoster(poster, qrCanvas);
     if (generation !== qrGeneration || !qrDialog.open) return;
-    output.width = canvas.width;
-    output.height = canvas.height;
-    output.getContext('2d').drawImage(canvas, 0, 0);
+    output.width = poster.width;
+    output.height = poster.height;
+    output.getContext('2d').drawImage(poster, 0, 0);
     output.hidden = false;
     $('#qr-secret').value = '';
-    $('#qr-caption').textContent = 'Aponte a câmera do celular para o código.';
+    $('#qr-caption').textContent = 'Baixe e imprima a arte para instalar na academia.';
     $('#download-qr').disabled = false;
   } catch (error) {
     console.error('Erro ao gerar QR Code:', error);
@@ -403,11 +406,11 @@ qrDialog.addEventListener('close', () => {
   canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
   canvas.hidden = true;
   $('#download-qr').disabled = true;
-  $('#qr-caption').textContent = 'O QR Code contém o código de acesso da academia.';
+  $('#qr-caption').textContent = 'O cartaz incluirá o QR Code com o código de acesso da academia.';
 });
 $('#download-qr').addEventListener('click', () => {
   const link = document.createElement('a');
-  link.download = 'qr-code-academia-porto-sao-gabriel.png';
+  link.download = 'cartaz-academia-porto-sao-gabriel.png';
   link.href = $('#qr-canvas').toDataURL('image/png');
   link.click();
 });
